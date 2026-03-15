@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI健身饮食助手 - 后台管理系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#002FA7',
+            'primary-light': '#1a4bc4',
+            'ai-accent': '#D8FF00',
+            dark: {
+              bg: '#0a0a0a',
+              card: '#141414',
+              border: '#1f1f1f'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0a; color: #fff; }
+    .sidebar { width: 260px; background: #141414; border-right: 1px solid #1f1f1f; position: fixed; height: 100vh; overflow-y: auto; }
+    .main-content { margin-left: 260px; min-height: 100vh; }
+    .nav-item { padding: 12px 20px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s; border-radius: 8px; margin: 4px 12px; }
+    .nav-item:hover { background: #1f1f1f; }
+    .nav-item.active { background: #002FA7; }
+    .card { background: #141414; border: 1px solid #1f1f1f; border-radius: 12px; padding: 20px; }
+    .btn-primary { background: #002FA7; color: white; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; transition: all 0.2s; }
+    .btn-primary:hover { background: #1a4bc4; }
+    .btn-ai { background: linear-gradient(135deg, #002FA7, #1a4bc4); color: #D8FF00; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+    .table { width: 100%; border-collapse: collapse; }
+    .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid #1f1f1f; }
+    .table th { color: #888; font-weight: 500; }
+    .badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; }
+    .badge-success { background: rgba(34, 197, 94, 0.2); color: #22c55e; }
+    .badge-warning { background: rgba(234, 179, 8, 0.2); color: #eab308; }
+    .badge-danger { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    .stat-card { background: linear-gradient(135deg, #141414, #1a1a1a); border: 1px solid #1f1f1f; }
+    .progress-bar { height: 8px; background: #1f1f1f; border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #002FA7, #D8FF00); border-radius: 4px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+    .modal.show { display: flex; }
+    .modal-content { background: #141414; border: 1px solid #1f1f1f; border-radius: 16px; padding: 24px; max-width: 500px; width: 90%; }
+    input, select, textarea { background: #0a0a0a; border: 1px solid #1f1f1f; color: white; padding: 10px 14px; border-radius: 8px; width: 100%; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #002FA7; }
+    .ai-glow { box-shadow: 0 0 20px rgba(0, 47, 167, 0.3); }
+  </style>
+</head>
+<body>
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="p-5 border-b border-dark-border">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
+          <i class="fas fa-dumbbell text-ai-accent"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg">AI健身助手</h1>
+          <p class="text-xs text-gray-500">后台管理系统</p>
+        </div>
+      </div>
+    </div>
+    <nav class="py-4">
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <i class="fas fa-chart-line w-5"></i>
+        <span>数据概览</span>
+      </div>
+      <div class="nav-item" onclick="showPage('users')">
+        <i class="fas fa-users w-5"></i>
+        <span>用户管理</span>
+      </div>
+      <div class="nav-item" onclick="showPage('workouts')">
+        <i class="fas fa-running w-5"></i>
+        <span>训练计划</span>
+      </div>
+      <div class="nav-item" onclick="showPage('recipes')">
+        <i class="fas fa-utensils w-5"></i>
+        <span>食谱管理</span>
+      </div>
+      <div class="nav-item" onclick="showPage('exercises')">
+        <i class="fas fa-child w-5"></i>
+        <span>动作库</span>
+      </div>
+      <div class="nav-item" onclick="showPage('videos')">
+        <i class="fas fa-video w-5"></i>
+        <span>视频教程</span>
+      </div>
+      <div class="nav-item" onclick="showPage('challenges')">
+        <i class="fas fa-trophy w-5"></i>
+        <span>挑战管理</span>
+      </div>
+      <div class="nav-item" onclick="showPage('mealplans')">
+        <i class="fas fa-calendar-alt w-5"></i>
+        <span>饮食计划</span>
+      </div>
+      <div class="nav-item" onclick="showPage('shopping')">
+        <i class="fas fa-shopping-cart w-5"></i>
+        <span>采购清单</span>
+      </div>
+      <div class="nav-item" onclick="showPage('ai')">
+        <i class="fas fa-robot w-5"></i>
+        <span>AI设置</span>
+      </div>
+      <div class="nav-item" onclick="showPage('stats')">
+        <i class="fas fa-chart-bar w-5"></i>
+        <span>数据统计</span>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- 主内容区 -->
+  <main class="main-content">
+    <!-- 顶部栏 -->
+    <header class="h-16 border-b border-dark-border flex items-center justify-between px-6 bg-dark-card">
+      <div class="flex items-center gap-4">
+        <h2 id="page-title" class="text-xl font-semibold">数据概览</h2>
+      </div>
+      <div class="flex items-center gap-4">
+        <button class="btn-ai" onclick="showAiModal()">
+          <i class="fas fa-magic mr-2"></i>AI助手
+        </button>
+        <div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center cursor-pointer">
+          <i class="fas fa-user text-white"></i>
+        </div>
+      </div>
+    </header>
+
+    <!-- 页面内容 -->
+    <div class="p-6">
+      <!-- 数据概览页 -->
+      <div id="dashboard" class="page active">
+        <div class="grid grid-cols-4 gap-6 mb-6">
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">总用户数</span>
+              <i class="fas fa-users text-primary text-xl"></i>
+            </div>
+            <div class="text-3xl font-bold">12,847</div>
+            <div class="text-green-500 text-sm mt-1">+12.5% 较上月</div>
+          </div>
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">今日活跃</span>
+              <i class="fas fa-fire text-ai-accent text-xl"></i>
+            </div>
+            <div class="text-3xl font-bold">3,256</div>
+            <div class="text-green-500 text-sm mt-1">+8.3% 较昨日</div>
+          </div>
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">训练完成</span>
+              <i class="fas fa-check-circle text-green-500 text-xl"></i>
+            </div>
+            <div class="text-3xl font-bold">45,892</div>
+            <div class="text-green-500 text-sm mt-1">+15.2% 较上月</div>
+          </div>
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">AI使用次数</span>
+              <i class="fas fa-robot text-primary text-xl"></i>
+            </div>
+            <div class="text-3xl font-bold">128,456</div>
+            <div class="text-green-500 text-sm mt-1">+23.8% 较上月</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-6 mb-6">
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">用户增长趋势</h3>
+            <div class="h-64 flex items-end justify-between gap-2">
+              <div class="flex-1 bg-primary/30 rounded-t" style="height: 40%"></div>
+              <div class="flex-1 bg-primary/40 rounded-t" style="height: 55%"></div>
+              <div class="flex-1 bg-primary/50 rounded-t" style="height: 45%"></div>
+              <div class="flex-1 bg-primary/60 rounded-t" style="height: 70%"></div>
+              <div class="flex-1 bg-primary/70 rounded-t" style="height: 60%"></div>
+              <div class="flex-1 bg-primary/80 rounded-t" style="height: 85%"></div>
+              <div class="flex-1 bg-primary rounded-t ai-glow" style="height: 100%"></div>
+            </div>
+            <div class="flex justify-between mt-2 text-sm text-gray-500">
+              <span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">功能使用分布</h3>
+            <div class="space-y-4">
+              <div>
+                <div class="flex justify-between mb-1"><span>训练计划</span><span>45%</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 45%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span>饮食记录</span><span>32%</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 32%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span>AI助手</span><span>28%</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 28%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span>视频教程</span><span>18%</span></div>
+                <div class="progress-bar"><div class="progress-fill" style="width: 18%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="text-lg font-semibold mb-4">最近活动</h3>
+          <table class="table">
+            <thead><tr><th>用户</th><th>活动</th><th>时间</th><th>状态</th></tr></thead>
+            <tbody>
+              <tr><td>张三</td><td>完成胸肌训练计划</td><td>2分钟前</td><td><span class="badge badge-success">完成</span></td></tr>
+              <tr><td>李四</td><td>记录午餐：鸡胸肉沙拉</td><td>5分钟前</td><td><span class="badge badge-success">已记录</span></td></tr>
+              <tr><td>王五</td><td>AI生成减脂食谱</td><td>10分钟前</td><td><span class="badge badge-success">已生成</span></td></tr>
+              <tr><td>赵六</td><td>开始30天挑战</td><td>15分钟前</td><td><span class="badge badge-warning">进行中</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 用户管理页 -->
+      <div id="users" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <input type="text" placeholder="搜索用户..." style="width: 300px;">
+            <select style="width: 150px;"><option>全部状态</option><option>活跃</option><option>禁用</option></select>
+          </div>
+          <button class="btn-primary" onclick="showModal('addUserModal')">
+            <i class="fas fa-plus mr-2"></i>添加用户
+          </button>
+        </div>
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr><th>用户ID</th><th>昵称</th><th>邮箱</th><th>会员等级</th><th>注册时间</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>#10001</td><td>健身达人小王</td><td>wang@example.com</td><td>VIP</td><td>2024-01-15</td><td><span class="badge badge-success">活跃</span></td><td><button class="text-primary"><i class="fas fa-edit"></i></button></td></tr>
+              <tr><td>#10002</td><td>减脂小仙女</td><td>girl@example.com</td><td>普通</td><td>2024-02-01</td><td><span class="badge badge-success">活跃</span></td><td><button class="text-primary"><i class="fas fa-edit"></i></button></td></tr>
+              <tr><td>#10003</td><td>肌肉猛男</td><td>man@example.com</td><td>VIP</td><td>2024-01-20</td><td><span class="badge badge-warning">暂停</span></td><td><button class="text-primary"><i class="fas fa-edit"></i></button></td></tr>
+              <tr><td>#10004</td><td>瑜伽爱好者</td><td>yoga@example.com</td><td>普通</td><td>2024-02-10</td><td><span class="badge badge-success">活跃</span></td><td><button class="text-primary"><i class="fas fa-edit"></i></button></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 训练计划页 -->
+      <div id="workouts" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <input type="text" placeholder="搜索训练计划..." style="width: 300px;">
+            <select style="width: 150px;"><option>全部类型</option><option>增肌</option><option>减脂</option><option>塑形</option></select>
+          </div>
+          <div class="flex gap-3">
+            <button class="btn-ai" onclick="showAiGenerateModal('workout')">
+              <i class="fas fa-magic mr-2"></i>AI生成计划
+            </button>
+            <button class="btn-primary" onclick="showModal('addWorkoutModal')">
+              <i class="fas fa-plus mr-2"></i>新建计划
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-6">
+          <div class="card">
+            <div class="flex justify-between items-start mb-3">
+              <span class="badge badge-success">已发布</span>
+              <i class="fas fa-dumbbell text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold text-lg mb-2">30天胸肌强化计划</h4>
+            <p class="text-gray-400 text-sm mb-4">适合中级训练者，包含12个动作，每周4练</p>
+            <div class="flex justify-between text-sm text-gray-500">
+              <span><i class="fas fa-user mr-1"></i>1,234人参与</span>
+              <span><i class="fas fa-clock mr-1"></i>45分钟</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="flex justify-between items-start mb-3">
+              <span class="badge badge-success">已发布</span>
+              <i class="fas fa-fire text-ai-accent text-2xl"></i>
+            </div>
+            <h4 class="font-semibold text-lg mb-2">HIIT燃脂特训</h4>
+            <p class="text-gray-400 text-sm mb-4">高强度间歇训练，快速燃烧脂肪</p>
+            <div class="flex justify-between text-sm text-gray-500">
+              <span><i class="fas fa-user mr-1"></i>2,567人参与</span>
+              <span><i class="fas fa-clock mr-1"></i>30分钟</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="flex justify-between items-start mb-3">
+              <span class="badge badge-warning">草稿</span>
+              <i class="fas fa-running text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold text-lg mb-2">新手全身塑形</h4>
+            <p class="text-gray-400 text-sm mb-4">零基础入门，全身肌群均衡发展</p>
+            <div class="flex justify-between text-sm text-gray-500">
+              <span><i class="fas fa-user mr-1"></i>未发布</span>
+              <span><i class="fas fa-clock mr-1"></i>40分钟</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 食谱管理页 -->
+      <div id="recipes" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <input type="text" placeholder="搜索食谱..." style="width: 300px;">
+            <select style="width: 150px;"><option>全部类型</option><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option></select>
+          </div>
+          <div class="flex gap-3">
+            <button class="btn-ai" onclick="showAiGenerateModal('recipe')">
+              <i class="fas fa-magic mr-2"></i>AI生成食谱
+            </button>
+            <button class="btn-primary" onclick="showModal('addRecipeModal')">
+              <i class="fas fa-plus mr-2"></i>新建食谱
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-6">
+          <div class="card">
+            <div class="h-32 bg-gradient-to-br from-green-600 to-green-800 rounded-lg mb-4 flex items-center justify-center">
+              <i class="fas fa-leaf text-4xl text-white/50"></i>
+            </div>
+            <h4 class="font-semibold mb-2">牛油果鸡胸肉沙拉</h4>
+            <div class="flex gap-2 text-xs text-gray-400 mb-3">
+              <span><i class="fas fa-fire mr-1"></i>320卡</span>
+              <span><i class="fas fa-drumstick-bite mr-1"></i>35g蛋白</span>
+            </div>
+            <span class="badge badge-success">减脂推荐</span>
+          </div>
+          <div class="card">
+            <div class="h-32 bg-gradient-to-br from-orange-600 to-orange-800 rounded-lg mb-4 flex items-center justify-center">
+              <i class="fas fa-egg text-4xl text-white/50"></i>
+            </div>
+            <h4 class="font-semibold mb-2">高蛋白燕麦碗</h4>
+            <div class="flex gap-2 text-xs text-gray-400 mb-3">
+              <span><i class="fas fa-fire mr-1"></i>280卡</span>
+              <span><i class="fas fa-drumstick-bite mr-1"></i>20g蛋白</span>
+            </div>
+            <span class="badge badge-success">早餐首选</span>
+          </div>
+          <div class="card">
+            <div class="h-32 bg-gradient-to-br from-red-600 to-red-800 rounded-lg mb-4 flex items-center justify-center">
+              <i class="fas fa-fish text-4xl text-white/50"></i>
+            </div>
+            <h4 class="font-semibold mb-2">香煎三文鱼配蔬菜</h4>
+            <div class="flex gap-2 text-xs text-gray-400 mb-3">
+              <span><i class="fas fa-fire mr-1"></i>420卡</span>
+              <span><i class="fas fa-drumstick-bite mr-1"></i>38g蛋白</span>
+            </div>
+            <span class="badge badge-success">增肌必备</span>
+          </div>
+          <div class="card">
+            <div class="h-32 bg-gradient-to-br from-purple-600 to-purple-800 rounded-lg mb-4 flex items-center justify-center">
+              <i class="fas fa-blender text-4xl text-white/50"></i>
+            </div>
+            <h4 class="font-semibold mb-2">蛋白粉奶昔</h4>
+            <div class="flex gap-2 text-xs text-gray-400 mb-3">
+              <span><i class="fas fa-fire mr-1"></i>180卡</span>
+              <span><i class="fas fa-drumstick-bite mr-1"></i>25g蛋白</span>
+            </div>
+            <span class="badge badge-success">练后补充</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 动作库页 -->
+      <div id="exercises" class="page">
+        <div class="flex justify-between mb-6">
+          <input type="text" placeholder="搜索动作..." style="width: 300px;">
+          <button class="btn-primary" onclick="showModal('addExerciseModal')">
+            <i class="fas fa-plus mr-2"></i>添加动作
+          </button>
+        </div>
+        <div class="grid grid-cols-5 gap-4">
+          <div class="card text-center">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+              <i class="fas fa-dumbbell text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold">卧推</h4>
+            <p class="text-sm text-gray-400">胸部</p>
+          </div>
+          <div class="card text-center">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+              <i class="fas fa-child text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold">深蹲</h4>
+            <p class="text-sm text-gray-400">腿部</p>
+          </div>
+          <div class="card text-center">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+              <i class="fas fa-hand-rock text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold">硬拉</h4>
+            <p class="text-sm text-gray-400">背部</p>
+          </div>
+          <div class="card text-center">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+              <i class="fas fa-hand-paper text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold">推举</h4>
+            <p class="text-sm text-gray-400">肩部</p>
+          </div>
+          <div class="card text-center">
+            <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+              <i class="fas fa-running text-primary text-2xl"></i>
+            </div>
+            <h4 class="font-semibold">弓步蹲</h4>
+            <p class="text-sm text-gray-400">腿部</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视频教程页 -->
+      <div id="videos" class="page">
+        <div class="flex justify-between mb-6">
+          <input type="text" placeholder="搜索视频..." style="width: 300px;">
+          <button class="btn-primary" onclick="showModal('addVideoModal')">
+            <i class="fas fa-plus mr-2"></i>上传视频
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-6">
+          <div class="card">
+            <div class="h-40 bg-gradient-to-br from-primary to-primary-light rounded-lg mb-4 flex items-center justify-center relative">
+              <i class="fas fa-play-circle text-5xl text-white/80"></i>
+              <span class="absolute bottom-2 right-2 bg-black/70 px-2 py-1 rounded text-sm">12:34</span>
+            </div>
+            <h4 class="font-semibold mb-2">标准卧推动作详解</h4>
+            <p class="text-gray-400 text-sm">专业教练演示正确姿势</p>
+          </div>
+          <div class="card">
+            <div class="h-40 bg-gradient-to-br from-ai-accent/50 to-primary rounded-lg mb-4 flex items-center justify-center relative">
+              <i class="fas fa-play-circle text-5xl text-white/80"></i>
+              <span class="absolute bottom-2 right-2 bg-black/70 px-2 py-1 rounded text-sm">08:45</span>
+            </div>
+            <h4 class="font-semibold mb-2">深蹲常见错误纠正</h4>
+            <p class="text-gray-400 text-sm">避免受伤的关键要点</p>
+          </div>
+          <div class="card">
+            <div class="h-40 bg-gradient-to-br from-green-600 to-primary rounded-lg mb-4 flex items-center justify-center relative">
+              <i class="fas fa-play-circle text-5xl text-white/80"></i>
+              <span class="absolute bottom-2 right-2 bg-black/70 px-2 py-1 rounded text-sm">15:20</span>
+            </div>
+            <h4 class="font-semibold mb-2">HIIT燃脂训练完整版</h4>
+            <p class="text-gray-400 text-sm">跟练版30分钟特训</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 挑战管理页 -->
+      <div id="challenges" class="page">
+        <div class="flex justify-between mb-6">
+          <input type="text" placeholder="搜索挑战..." style="width: 300px;">
+          <button class="btn-primary" onclick="showModal('addChallengeModal')">
+            <i class="fas fa-plus mr-2"></i>创建挑战
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-6">
+          <div class="card">
+            <div class="flex items-center gap-4 mb-4">
+              <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-yellow-500 to-orange-500 flex items-center justify-center">
+                <i class="fas fa-trophy text-3xl text-white"></i>
+              </div>
+              <div>
+                <h4 class="font-semibold text-lg">30天腹肌撕裂者</h4>
+                <p class="text-gray-400">已有 5,234 人参与</p>
+              </div>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="badge badge-success">进行中</span>
+              <span class="text-sm text-gray-400">剩余 12 天</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="flex items-center gap-4 mb-4">
+              <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-primary to-ai-accent flex items-center justify-center">
+                <i class="fas fa-medal text-3xl text-white"></i>
+              </div>
+              <div>
+                <h4 class="font-semibold text-lg">7天减脂挑战</h4>
+                <p class="text-gray-400">已有 3,876 人参与</p>
+              </div>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="badge badge-success">进行中</span>
+              <span class="text-sm text-gray-400">剩余 3 天</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 饮食计划页 -->
+      <div id="mealplans" class="page">
+        <div class="flex justify-between mb-6">
+          <input type="text" placeholder="搜索饮食计划..." style="width: 300px;">
+          <button class="btn-primary" onclick="showModal('addMealPlanModal')">
+            <i class="fas fa-plus mr-2"></i>创建计划
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-6">
+          <div class="card">
+            <h4 class="font-semibold text-lg mb-3">减脂期一周食谱</h4>
+            <div class="space-y-2 mb-4">
+              <div class="flex justify-between text-sm"><span class="text-gray-400">每日热量</span><span>1500 kcal</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">蛋白质</span><span>120g</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">碳水</span><span>150g</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">脂肪</span><span>50g</span></div>
+            </div>
+            <span class="badge badge-success">已发布</span>
+          </div>
+          <div class="card">
+            <h4 class="font-semibold text-lg mb-3">增肌期一周食谱</h4>
+            <div class="space-y-2 mb-4">
+              <div class="flex justify-between text-sm"><span class="text-gray-400">每日热量</span><span>2800 kcal</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">蛋白质</span><span>180g</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">碳水</span><span>350g</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">脂肪</span><span>80g</span></div>
+            </div>
+            <span class="badge badge-success">已发布</span>
+          </div>
+          <div class="card">
+            <h4 class="font-semibold text-lg mb-3">维持期一周食谱</h4>
+            <div class="space-y-2 mb-4">
+              <div class="flex justify-between text-sm"><span class="text-gray-400">每日热量</span><span>2000 kcal</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">蛋白质</span><span>140g</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">碳水</span><span>220g</span></div>
+              <div class="flex justify-between text-sm"><span class="text-gray-400">脂肪</span><span>65g</span></div>
+            </div>
+            <span class="badge badge-warning">草稿</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 采购清单页 -->
+      <div id="shopping" class="page">
+        <div class="flex justify-between mb-6">
+          <h3 class="text-lg font-semibold">本周采购清单</h3>
+          <button class="btn-primary">
+            <i class="fas fa-download mr-2"></i>导出清单
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-6">
+          <div class="card">
+            <h4 class="font-semibold mb-4 flex items-center gap-2">
+              <i class="fas fa-drumstick-bite text-primary"></i>蛋白质类
+            </h4>
+            <ul class="space-y-3">
+              <li class="flex items-center gap-3"><input type="checkbox" checked> <span class="line-through text-gray-500">鸡胸肉 2kg</span></li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 三文鱼 500g</li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 鸡蛋 30个</li>
+              <li class="flex items-center gap-3"><input type="checkbox" checked> <span class="line-through text-gray-500">蛋白粉 1桶</span></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4 class="font-semibold mb-4 flex items-center gap-2">
+              <i class="fas fa-carrot text-ai-accent"></i>蔬菜类
+            </h4>
+            <ul class="space-y-3">
+              <li class="flex items-center gap-3"><input type="checkbox"> 西兰花 1kg</li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 菠菜 500g</li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 胡萝卜 1kg</li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 番茄 500g</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4 class="font-semibold mb-4 flex items-center gap-2">
+              <i class="fas fa-bread-slice text-primary"></i>碳水类
+            </h4>
+            <ul class="space-y-3">
+              <li class="flex items-center gap-3"><input type="checkbox" checked> <span class="line-through text-gray-500">燕麦 1kg</span></li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 糙米 2kg</li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 红薯 2kg</li>
+              <li class="flex items-center gap-3"><input type="checkbox"> 全麦面包 1袋</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI设置页 -->
+      <div id="ai" class="page">
+        <div class="grid grid-cols-2 gap-6">
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">AI提供商设置</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm text-gray-400 mb-2">当前提供商</label>
+                <select><option>OpenAI GPT-4</option><option>Anthropic Claude</option><option>百度文心一言</option></select>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-400 mb-2">API密钥</label>
+                <input type="password" value="sk-xxxxxxxxxxxx">
+              </div>
+              <div>
+                <label class="block text-sm text-gray-400 mb-2">模型版本</label>
+                <select><option>gpt-4-turbo</option><option>gpt-4</option><option>gpt-3.5-turbo</option></select>
+              </div>
+              <button class="btn-primary w-full">保存设置</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">AI使用统计</h3>
+            <div class="space-y-4">
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>今日调用次数</span>
+                <span class="text-ai-accent font-bold">12,456</span>
+              </div>
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>本月调用次数</span>
+                <span class="text-ai-accent font-bold">356,789</span>
+              </div>
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>平均响应时间</span>
+                <span class="text-green-500 font-bold">1.2s</span>
+              </div>
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>成功率</span>
+                <span class="text-green-500 font-bold">99.8%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 数据统计页 -->
+      <div id="stats" class="page">
+        <div class="grid grid-cols-2 gap-6 mb-6">
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">用户留存率</h3>
+            <div class="space-y-3">
+              <div class="flex justify-between"><span>次日留存</span><span class="text-green-500">68.5%</span></div>
+              <div class="flex justify-between"><span>7日留存</span><span class="text-green-500">45.2%</span></div>
+              <div class="flex justify-between"><span>30日留存</span><span class="text-yellow-500">28.7%</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">功能使用排行</h3>
+            <div class="space-y-3">
+              <div class="flex justify-between"><span>AI助手</span><span>42.3%</span></div>
+              <div class="flex justify-between"><span>训练计划</span><span>35.8%</span></div>
+              <div class="flex justify-between"><span>饮食记录</span><span>21.9%</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 class="text-lg font-semibold mb-4">月度数据报表</h3>
+          <table class="table">
+            <thead><tr><th>月份</th><th>新增用户</th><th>活跃用户</th><th>训练完成</th><th>收入</th></tr></thead>
+            <tbody>
+              <tr><td>2024年2月</td><td>2,456</td><td>8,234</td><td>15,678</td><td>¥45,600</td></tr>
+              <tr><td>2024年1月</td><td>3,123</td><td>9,567</td><td>18,234</td><td>¥52,300</td></tr>
+              <tr><td>2023年12月</td><td>2,876</td><td>8,901</td><td>16,789</td><td>¥48,900</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- AI生成模态框 -->
+  <div id="aiGenerateModal" class="modal">
+    <div class="modal-content">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-robot text-ai-accent mr-2"></i>AI智能生成</h3>
+      <div class="mb-4">
+        <label class="block text-sm text-gray-400 mb-2">描述你的需求</label>
+        <textarea id="aiPrompt" rows="4" placeholder="例如：生成一个适合新手的4周减脂训练计划，每周3练..."></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button class="btn-ai flex-1" onclick="generateWithAi()">
+          <i class="fas fa-magic mr-2"></i>开始生成
+        </button>
+        <button class="btn-primary flex-1" style="background: #333;" onclick="closeModal('aiGenerateModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI助手模态框 -->
+  <div id="aiAssistantModal" class="modal">
+    <div class="modal-content" style="max-width: 600px;">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-robot text-ai-accent mr-2"></i>AI智能助手</h3>
+      <div class="h-64 bg-dark-bg rounded-lg p-4 mb-4 overflow-y-auto" id="aiChat">
+        <div class="mb-3"><span class="text-ai-accent">AI:</span> 你好！我是AI健身助手，有什么可以帮助你的吗？</div>
+      </div>
+      <div class="flex gap-3">
+        <input type="text" id="aiInput" placeholder="输入你的问题..." class="flex-1">
+        <button class="btn-ai" onclick="sendAiMessage()">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 页面切换
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      event.target.closest('.nav-item').classList.add('active');
+      
+      const titles = {
+        dashboard: '数据概览',
+        users: '用户管理',
+        workouts: '训练计划',
+        recipes: '食谱管理',
+        exercises: '动作库',
+        videos: '视频教程',
+        challenges: '挑战管理',
+        mealplans: '饮食计划',
+        shopping: '采购清单',
+        ai: 'AI设置',
+        stats: '数据统计'
+      };
+      document.getElementById('page-title').textContent = titles[pageId];
+    }
+
+    // 模态框控制
+    function showModal(id) {
+      document.getElementById(id).classList.add('show');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('show');
+    }
+
+    let currentAiType = '';
+    function showAiGenerateModal(type) {
+      currentAiType = type;
+      document.getElementById('aiGenerateModal').classList.add('show');
+    }
+
+    function showAiModal() {
+      document.getElementById('aiAssistantModal').classList.add('show');
+    }
+
+    // AI生成
+    function generateWithAi() {
+      const prompt = document.getElementById('aiPrompt').value;
+      if (!prompt) return alert('请输入生成需求');
+      
+      alert('AI正在生成中，请稍候...\n\n生成内容将基于：' + prompt);
+      closeModal('aiGenerateModal');
+      document.getElementById('aiPrompt').value = '';
+    }
+
+    // AI对话
+    function sendAiMessage() {
+      const input = document.getElementById('aiInput');
+      const chat = document.getElementById('aiChat');
+      const msg = input.value.trim();
+      if (!msg) return;
+      
+      chat.innerHTML += `<div class="mb-3 text-right"><span class="text-primary">你:</span> ${msg}</div>`;
+      input.value = '';
+      
+      setTimeout(() => {
+        const replies = [
+          '我来帮你分析一下这个问题...',
+          '根据数据，建议你可以这样优化...',
+          '这是一个很好的问题，我的建议是...',
+          '已为你生成相关方案，请查看...'
+        ];
+        const reply = replies[Math.floor(Math.random() * replies.length)];
+        chat.innerHTML += `<div class="mb-3"><span class="text-ai-accent">AI:</span> ${reply}</div>`;
+        chat.scrollTop = chat.scrollHeight;
+      }, 1000);
+    }
+
+    // 点击模态框外部关闭
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('show');
+      });
+    });
+  </script>
+</body>
+</html>

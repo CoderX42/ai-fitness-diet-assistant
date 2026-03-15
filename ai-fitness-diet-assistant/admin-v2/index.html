@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI健身饮食助手 - 后台管理系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#002FA7',
+            'primary-light': '#1a4bc4',
+            'primary-dark': '#002280',
+            'ai-accent': '#D8FF00',
+            dark: {
+              bg: '#0a0a0a',
+              card: '#141414',
+              border: '#1f1f1f',
+              hover: '#1a1a1a'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0a0a0a; color: #fff; }
+    .sidebar { width: 260px; background: #141414; border-right: 1px solid #1f1f1f; position: fixed; height: 100vh; overflow-y: auto; z-index: 100; }
+    .main-content { margin-left: 260px; min-height: 100vh; }
+    .nav-item { padding: 12px 20px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.2s; border-radius: 8px; margin: 4px 12px; }
+    .nav-item:hover { background: #1f1f1f; }
+    .nav-item.active { background: #002FA7; }
+    .card { background: #141414; border: 1px solid #1f1f1f; border-radius: 12px; padding: 20px; }
+    .btn-primary { background: #002FA7; color: white; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; transition: all 0.2s; }
+    .btn-primary:hover { background: #1a4bc4; transform: translateY(-1px); }
+    .btn-danger { background: #dc2626; color: white; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-ai { background: linear-gradient(135deg, #002FA7, #1a4bc4); color: #D8FF00; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; }
+    .btn-ai:hover { box-shadow: 0 0 20px rgba(0, 47, 167, 0.5); }
+    .btn-secondary { background: #333; color: white; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; }
+    .btn-secondary:hover { background: #444; }
+    .table { width: 100%; border-collapse: collapse; }
+    .table th, .table td { padding: 12px; text-align: left; border-bottom: 1px solid #1f1f1f; }
+    .table th { color: #888; font-weight: 500; }
+    .table tr:hover { background: #1a1a1a; }
+    .badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; }
+    .badge-success { background: rgba(34, 197, 94, 0.2); color: #22c55e; }
+    .badge-warning { background: rgba(234, 179, 8, 0.2); color: #eab308; }
+    .badge-danger { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+    .badge-info { background: rgba(59, 130, 246, 0.2); color: #3b82f6; }
+    .stat-card { background: linear-gradient(135deg, #141414, #1a1a1a); border: 1px solid #1f1f1f; transition: all 0.3s; }
+    .stat-card:hover { border-color: #002FA7; transform: translateY(-2px); }
+    .progress-bar { height: 8px; background: #1f1f1f; border-radius: 4px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #002FA7, #D8FF00); border-radius: 4px; transition: width 0.5s ease; }
+    .page { display: none; }
+    .page.active { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+    .modal.show { display: flex; animation: fadeIn 0.2s ease; }
+    .modal-content { background: #141414; border: 1px solid #1f1f1f; border-radius: 16px; padding: 24px; max-width: 600px; width: 90%; max-height: 90vh; overflow-y: auto; }
+    .modal-lg { max-width: 800px; }
+    input, select, textarea { background: #0a0a0a; border: 1px solid #1f1f1f; color: white; padding: 10px 14px; border-radius: 8px; width: 100%; transition: all 0.2s; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: #002FA7; box-shadow: 0 0 0 3px rgba(0, 47, 167, 0.2); }
+    .ai-glow { box-shadow: 0 0 20px rgba(0, 47, 167, 0.3); }
+    .chart-container { position: relative; height: 300px; }
+    .search-box { position: relative; }
+    .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #666; }
+    .search-box input { padding-left: 40px; }
+    .pagination { display: flex; gap: 8px; justify-content: center; margin-top: 20px; }
+    .pagination button { padding: 8px 16px; border-radius: 8px; background: #1f1f1f; border: none; color: white; cursor: pointer; }
+    .pagination button.active { background: #002FA7; }
+    .pagination button:hover:not(.active) { background: #2a2a2a; }
+    .toast { position: fixed; top: 20px; right: 20px; padding: 16px 24px; border-radius: 12px; z-index: 2000; animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    .toast-success { background: #22c55e; }
+    .toast-error { background: #ef4444; }
+    .toast-info { background: #3b82f6; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; margin-bottom: 8px; color: #888; font-size: 14px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .tag-input { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; background: #0a0a0a; border: 1px solid #1f1f1f; border-radius: 8px; min-height: 44px; }
+    .tag-item { background: #002FA7; padding: 4px 12px; border-radius: 16px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+    .tag-item .remove { cursor: pointer; opacity: 0.7; }
+    .tag-item .remove:hover { opacity: 1; }
+    .tag-input input { flex: 1; min-width: 100px; background: transparent; border: none; padding: 4px; }
+    .exercise-list { max-height: 300px; overflow-y: auto; }
+    .exercise-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: #0a0a0a; border-radius: 8px; margin-bottom: 8px; }
+    .exercise-item input { flex: 1; }
+    .day-selector { display: flex; gap: 8px; flex-wrap: wrap; }
+    .day-btn { width: 40px; height: 40px; border-radius: 50%; background: #1f1f1f; border: none; color: white; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .day-btn.active { background: #002FA7; }
+  </style>
+</head>
+<body>
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="p-5 border-b border-dark-border">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
+          <i class="fas fa-dumbbell text-ai-accent"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg">AI健身助手</h1>
+          <p class="text-xs text-gray-500">后台管理系统</p>
+        </div>
+      </div>
+    </div>
+    <nav class="py-4">
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <i class="fas fa-chart-line w-5"></i>
+        <span>数据概览</span>
+      </div>
+      <div class="nav-item" onclick="showPage('users')">
+        <i class="fas fa-users w-5"></i>
+        <span>用户管理</span>
+      </div>
+      <div class="nav-item" onclick="showPage('workouts')">
+        <i class="fas fa-running w-5"></i>
+        <span>训练计划</span>
+      </div>
+      <div class="nav-item" onclick="showPage('recipes')">
+        <i class="fas fa-utensils w-5"></i>
+        <span>食谱管理</span>
+      </div>
+      <div class="nav-item" onclick="showPage('exercises')">
+        <i class="fas fa-child w-5"></i>
+        <span>动作库</span>
+      </div>
+      <div class="nav-item" onclick="showPage('videos')">
+        <i class="fas fa-video w-5"></i>
+        <span>视频教程</span>
+      </div>
+      <div class="nav-item" onclick="showPage('challenges')">
+        <i class="fas fa-trophy w-5"></i>
+        <span>挑战管理</span>
+      </div>
+      <div class="nav-item" onclick="showPage('mealplans')">
+        <i class="fas fa-calendar-alt w-5"></i>
+        <span>饮食计划</span>
+      </div>
+      <div class="nav-item" onclick="showPage('shopping')">
+        <i class="fas fa-shopping-cart w-5"></i>
+        <span>采购清单</span>
+      </div>
+      <div class="nav-item" onclick="showPage('ai')">
+        <i class="fas fa-robot w-5"></i>
+        <span>AI设置</span>
+      </div>
+      <div class="nav-item" onclick="showPage('stats')">
+        <i class="fas fa-chart-bar w-5"></i>
+        <span>数据统计</span>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- 主内容区 -->
+  <main class="main-content">
+    <!-- 顶部栏 -->
+    <header class="h-16 border-b border-dark-border flex items-center justify-between px-6 bg-dark-card sticky top-0 z-50">
+      <div class="flex items-center gap-4">
+        <h2 id="page-title" class="text-xl font-semibold">数据概览</h2>
+      </div>
+      <div class="flex items-center gap-4">
+        <button class="btn-ai" onclick="showAiAssistantModal()">
+          <i class="fas fa-magic mr-2"></i>AI助手
+        </button>
+        <div class="relative">
+          <i class="fas fa-bell text-gray-400 cursor-pointer text-xl"></i>
+          <span class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full text-xs flex items-center justify-center">3</span>
+        </div>
+        <div class="flex items-center gap-3 cursor-pointer">
+          <div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center">
+            <i class="fas fa-user text-white"></i>
+          </div>
+          <span class="text-sm">管理员</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 页面内容 -->
+    <div class="p-6">
+      <!-- 数据概览页 -->
+      <div id="dashboard" class="page active">
+        <div class="grid grid-cols-4 gap-6 mb-6">
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">总用户数</span>
+              <div class="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
+                <i class="fas fa-users text-primary"></i>
+              </div>
+            </div>
+            <div class="text-3xl font-bold" id="totalUsers">12,847</div>
+            <div class="flex items-center gap-2 mt-2">
+              <span class="text-green-500 text-sm"><i class="fas fa-arrow-up mr-1"></i>12.5%</span>
+              <span class="text-gray-500 text-sm">较上月</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">今日活跃</span>
+              <div class="w-10 h-10 rounded-lg bg-ai-accent/20 flex items-center justify-center">
+                <i class="fas fa-fire text-ai-accent"></i>
+              </div>
+            </div>
+            <div class="text-3xl font-bold" id="todayActive">3,256</div>
+            <div class="flex items-center gap-2 mt-2">
+              <span class="text-green-500 text-sm"><i class="fas fa-arrow-up mr-1"></i>8.3%</span>
+              <span class="text-gray-500 text-sm">较昨日</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">训练完成</span>
+              <div class="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center">
+                <i class="fas fa-check-circle text-green-500"></i>
+              </div>
+            </div>
+            <div class="text-3xl font-bold" id="workoutComplete">45,892</div>
+            <div class="flex items-center gap-2 mt-2">
+              <span class="text-green-500 text-sm"><i class="fas fa-arrow-up mr-1"></i>15.2%</span>
+              <span class="text-gray-500 text-sm">较上月</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="flex items-center justify-between mb-3">
+              <span class="text-gray-400">AI使用次数</span>
+              <div class="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                <i class="fas fa-robot text-purple-500"></i>
+              </div>
+            </div>
+            <div class="text-3xl font-bold" id="aiUsage">128,456</div>
+            <div class="flex items-center gap-2 mt-2">
+              <span class="text-green-500 text-sm"><i class="fas fa-arrow-up mr-1"></i>23.8%</span>
+              <span class="text-gray-500 text-sm">较上月</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-6 mb-6">
+          <div class="card">
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="text-lg font-semibold">用户增长趋势</h3>
+              <select class="w-32 text-sm" onchange="updateUserChart(this.value)">
+                <option value="week">最近7天</option>
+                <option value="month">最近30天</option>
+                <option value="year">最近一年</option>
+              </select>
+            </div>
+            <div class="chart-container">
+              <canvas id="userGrowthChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="text-lg font-semibold">功能使用分布</h3>
+              <button class="text-primary text-sm" onclick="showToast('数据已刷新', 'info')">
+                <i class="fas fa-sync-alt mr-1"></i>刷新
+              </button>
+            </div>
+            <div class="chart-container">
+              <canvas id="featureChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold">最近活动</h3>
+            <a href="#" class="text-primary text-sm">查看全部</a>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>用户</th>
+                <th>活动</th>
+                <th>详情</th>
+                <th>时间</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody id="activityTable">
+              <tr>
+                <td><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center"><i class="fas fa-user text-primary text-xs"></i></div>张三</div></td>
+                <td>完成训练</td>
+                <td>胸肌强化计划 - 第3天</td>
+                <td>2分钟前</td>
+                <td><span class="badge badge-success">完成</span></td>
+              </tr>
+              <tr>
+                <td><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center"><i class="fas fa-user text-green-500 text-xs"></i></div>李四</div></td>
+                <td>记录饮食</td>
+                <td>午餐：鸡胸肉沙拉 520卡</td>
+                <td>5分钟前</td>
+                <td><span class="badge badge-success">已记录</span></td>
+              </tr>
+              <tr>
+                <td><div class="flex items-center gap-2"><div class="w-8 h-8 rounded-full bg-purple-500/20 flex items-center justify-center"><i class="fas fa-user text-purple-500 text-xs"></i></div>王五</div></td>
+                <td>AI生成</td>
+                <td>生成了减脂期一周食谱</td>
+                <td>10分钟前</td>
+                <td><span class="badge badge-success">已生成</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 用户管理页 -->
+      <div id="users" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="userSearch" placeholder="搜索用户ID/昵称/邮箱..." style="width: 300px;" onkeyup="searchUsers()">
+            </div>
+            <select id="userStatusFilter" onchange="filterUsers()" style="width: 150px;">
+              <option value="">全部状态</option>
+              <option value="active">活跃</option>
+              <option value="inactive">未激活</option>
+              <option value="banned">已禁用</option>
+            </select>
+          </div>
+          <div class="flex gap-3">
+            <button class="btn-primary" onclick="exportUsers()">
+              <i class="fas fa-download mr-2"></i>导出
+            </button>
+            <button class="btn-primary" onclick="showModal('addUserModal')">
+              <i class="fas fa-plus mr-2"></i>添加用户
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="selectAllUsers" onchange="toggleSelectAll('users')"></th>
+                <th>用户ID</th>
+                <th>用户信息</th>
+                <th>会员等级</th>
+                <th>注册时间</th>
+                <th>最后登录</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+          <div class="pagination" id="usersPagination"></div>
+        </div>
+      </div>
+
+      <!-- 训练计划页 -->
+      <div id="workouts" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="workoutSearch" placeholder="搜索训练计划..." style="width: 300px;" onkeyup="searchWorkouts()">
+            </div>
+            <select id="workoutTypeFilter" onchange="filterWorkouts()" style="width: 150px;">
+              <option value="">全部类型</option>
+              <option value="muscle">增肌</option>
+              <option value="fatloss">减脂</option>
+              <option value="shape">塑形</option>
+              <option value="strength">力量</option>
+            </select>
+          </div>
+          <div class="flex gap-3">
+            <button class="btn-ai" onclick="showAiGenerateModal('workout')">
+              <i class="fas fa-magic mr-2"></i>AI生成计划
+            </button>
+            <button class="btn-primary" onclick="showModal('addWorkoutModal')">
+              <i class="fas fa-plus mr-2"></i>新建计划
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-6" id="workoutsGrid"></div>
+        <div class="pagination" id="workoutsPagination"></div>
+      </div>
+
+      <!-- 食谱管理页 -->
+      <div id="recipes" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="recipeSearch" placeholder="搜索食谱..." style="width: 300px;" onkeyup="searchRecipes()">
+            </div>
+            <select id="recipeTypeFilter" onchange="filterRecipes()" style="width: 150px;">
+              <option value="">全部类型</option>
+              <option value="breakfast">早餐</option>
+              <option value="lunch">午餐</option>
+              <option value="dinner">晚餐</option>
+              <option value="snack">加餐</option>
+            </select>
+          </div>
+          <div class="flex gap-3">
+            <button class="btn-ai" onclick="showAiGenerateModal('recipe')">
+              <i class="fas fa-magic mr-2"></i>AI生成食谱
+            </button>
+            <button class="btn-primary" onclick="showModal('addRecipeModal')">
+              <i class="fas fa-plus mr-2"></i>新建食谱
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-6" id="recipesGrid"></div>
+        <div class="pagination" id="recipesPagination"></div>
+      </div>
+
+      <!-- 动作库页 -->
+      <div id="exercises" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="exerciseSearch" placeholder="搜索动作..." style="width: 300px;" onkeyup="searchExercises()">
+            </div>
+            <select id="exerciseMuscleFilter" onchange="filterExercises()" style="width: 150px;">
+              <option value="">全部肌群</option>
+              <option value="chest">胸部</option>
+              <option value="back">背部</option>
+              <option value="legs">腿部</option>
+              <option value="shoulders">肩部</option>
+              <option value="arms">手臂</option>
+              <option value="core">核心</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="showModal('addExerciseModal')">
+            <i class="fas fa-plus mr-2"></i>添加动作
+          </button>
+        </div>
+        <div class="grid grid-cols-5 gap-4" id="exercisesGrid"></div>
+        <div class="pagination" id="exercisesPagination"></div>
+      </div>
+
+      <!-- 视频教程页 -->
+      <div id="videos" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="videoSearch" placeholder="搜索视频..." style="width: 300px;" onkeyup="searchVideos()">
+            </div>
+            <select id="videoCategoryFilter" onchange="filterVideos()" style="width: 150px;">
+              <option value="">全部分类</option>
+              <option value="tutorial">动作教学</option>
+              <option value="workout">跟练视频</option>
+              <option value="tips">健身知识</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="showModal('addVideoModal')">
+            <i class="fas fa-plus mr-2"></i>上传视频
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-6" id="videosGrid"></div>
+        <div class="pagination" id="videosPagination"></div>
+      </div>
+
+      <!-- 挑战管理页 -->
+      <div id="challenges" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="challengeSearch" placeholder="搜索挑战..." style="width: 300px;" onkeyup="searchChallenges()">
+            </div>
+            <select id="challengeStatusFilter" onchange="filterChallenges()" style="width: 150px;">
+              <option value="">全部状态</option>
+              <option value="ongoing">进行中</option>
+              <option value="upcoming">即将开始</option>
+              <option value="ended">已结束</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="showModal('addChallengeModal')">
+            <i class="fas fa-plus mr-2"></i>创建挑战
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-6" id="challengesGrid"></div>
+        <div class="pagination" id="challengesPagination"></div>
+      </div>
+
+      <!-- 饮食计划页 -->
+      <div id="mealplans" class="page">
+        <div class="flex justify-between mb-6">
+          <div class="flex gap-4">
+            <div class="search-box">
+              <i class="fas fa-search"></i>
+              <input type="text" id="mealPlanSearch" placeholder="搜索饮食计划..." style="width: 300px;" onkeyup="searchMealPlans()">
+            </div>
+            <select id="mealPlanGoalFilter" onchange="filterMealPlans()" style="width: 150px;">
+              <option value="">全部目标</option>
+              <option value="fatloss">减脂</option>
+              <option value="muscle">增肌</option>
+              <option value="maintain">维持</option>
+            </select>
+          </div>
+          <button class="btn-primary" onclick="showModal('addMealPlanModal')">
+            <i class="fas fa-plus mr-2"></i>创建计划
+          </button>
+        </div>
+        <div class="grid grid-cols-3 gap-6" id="mealPlansGrid"></div>
+        <div class="pagination" id="mealPlansPagination"></div>
+      </div>
+
+      <!-- 采购清单页 -->
+      <div id="shopping" class="page">
+        <div class="flex justify-between mb-6">
+          <h3 class="text-lg font-semibold">本周采购清单</h3>
+          <div class="flex gap-3">
+            <button class="btn-primary" onclick="generateShoppingList()">
+              <i class="fas fa-sync-alt mr-2"></i>重新生成
+            </button>
+            <button class="btn-primary" onclick="exportShoppingList()">
+              <i class="fas fa-download mr-2"></i>导出清单
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-6" id="shoppingGrid"></div>
+      </div>
+
+      <!-- AI设置页 -->
+      <div id="ai" class="page">
+        <div class="grid grid-cols-2 gap-6 mb-6">
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">AI提供商设置</h3>
+            <div class="space-y-4">
+              <div>
+                <label class="block text-sm text-gray-400 mb-2">当前提供商</label>
+                <select id="aiProvider" onchange="updateAiProvider()">
+                  <option value="openai">OpenAI GPT-4</option>
+                  <option value="claude">Anthropic Claude</option>
+                  <option value="baidu">百度文心一言</option>
+                  <option value="alibaba">阿里通义千问</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-400 mb-2">API密钥</label>
+                <div class="flex gap-2">
+                  <input type="password" id="aiApiKey" value="sk-xxxxxxxxxxxx">
+                  <button class="btn-primary" onclick="toggleApiKeyVisibility()">
+                    <i class="fas fa-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label class="block text-sm text-gray-400 mb-2">模型版本</label>
+                <select id="aiModel">
+                  <option value="gpt-4-turbo">gpt-4-turbo</option>
+                  <option value="gpt-4">gpt-4</option>
+                  <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+                </select>
+              </div>
+              <button class="btn-primary w-full" onclick="saveAiSettings()">保存设置</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">AI使用统计</h3>
+            <div class="space-y-4">
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>今日调用次数</span>
+                <span class="text-ai-accent font-bold text-xl">12,456</span>
+              </div>
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>本月调用次数</span>
+                <span class="text-ai-accent font-bold text-xl">356,789</span>
+              </div>
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>平均响应时间</span>
+                <span class="text-green-500 font-bold text-xl">1.2s</span>
+              </div>
+              <div class="flex justify-between items-center p-3 bg-dark-bg rounded-lg">
+                <span>成功率</span>
+                <span class="text-green-500 font-bold text-xl">99.8%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 数据统计页 -->
+      <div id="stats" class="page">
+        <div class="grid grid-cols-2 gap-6 mb-6">
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">用户留存率</h3>
+            <div class="chart-container">
+              <canvas id="retentionChart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <h3 class="text-lg font-semibold mb-4">功能使用排行</h3>
+            <div class="chart-container">
+              <canvas id="featureRankChart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="card mb-6">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-lg font-semibold">月度数据报表</h3>
+            <button class="btn-primary text-sm" onclick="exportStats()">
+              <i class="fas fa-download mr-1"></i>导出报表
+            </button>
+          </div>
+          <table class="table">
+            <thead>
+              <tr>
+                <th>月份</th>
+                <th>新增用户</th>
+                <th>活跃用户</th>
+                <th>训练完成</th>
+                <th>AI调用</th>
+                <th>收入</th>
+              </tr>
+            </thead>
+            <tbody id="statsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========== 模态框 ========== -->
+
+  <!-- 添加用户模态框 -->
+  <div id="addUserModal" class="modal">
+    <div class="modal-content">
+      <h3 class="text-xl font-semibold mb-4">添加用户</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>昵称</label>
+          <input type="text" id="newUserNickname" placeholder="请输入昵称">
+        </div>
+        <div class="form-group">
+          <label>邮箱</label>
+          <input type="email" id="newUserEmail" placeholder="请输入邮箱">
+        </div>
+        <div class="form-group">
+          <label>手机号</label>
+          <input type="tel" id="newUserPhone" placeholder="请输入手机号">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>会员等级</label>
+            <select id="newUserLevel">
+              <option value="normal">普通用户</option>
+              <option value="vip">VIP会员</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>状态</label>
+            <select id="newUserStatus">
+              <option value="active">活跃</option>
+              <option value="inactive">未激活</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="addUser()">确认添加</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addUserModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建训练计划模态框 -->
+  <div id="addWorkoutModal" class="modal">
+    <div class="modal-content modal-lg">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-dumbbell text-primary mr-2"></i>新建训练计划</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>计划名称</label>
+          <input type="text" id="workoutName" placeholder="例如：30天胸肌强化计划">
+        </div>
+        <div class="form-group">
+          <label>计划描述</label>
+          <textarea id="workoutDesc" rows="2" placeholder="简要描述训练计划的目标和特点"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>训练类型</label>
+            <select id="workoutType">
+              <option value="muscle">增肌</option>
+              <option value="fatloss">减脂</option>
+              <option value="shape">塑形</option>
+              <option value="strength">力量</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>难度等级</label>
+            <select id="workoutLevel">
+              <option value="beginner">初级</option>
+              <option value="intermediate">中级</option>
+              <option value="advanced">高级</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>单次时长（分钟）</label>
+            <input type="number" id="workoutDuration" placeholder="45">
+          </div>
+          <div class="form-group">
+            <label>计划周期（天）</label>
+            <input type="number" id="workoutDays" placeholder="30">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>训练日安排</label>
+          <div class="day-selector">
+            <button class="day-btn" data-day="1" onclick="toggleDay(this)">一</button>
+            <button class="day-btn" data-day="2" onclick="toggleDay(this)">二</button>
+            <button class="day-btn" data-day="3" onclick="toggleDay(this)">三</button>
+            <button class="day-btn" data-day="4" onclick="toggleDay(this)">四</button>
+            <button class="day-btn" data-day="5" onclick="toggleDay(this)">五</button>
+            <button class="day-btn" data-day="6" onclick="toggleDay(this)">六</button>
+            <button class="day-btn" data-day="0" onclick="toggleDay(this)">日</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>包含动作</label>
+          <div class="exercise-list" id="workoutExercises">
+            <div class="exercise-item">
+              <input type="text" placeholder="动作名称" class="exercise-name">
+              <input type="number" placeholder="组数" style="width:80px" class="exercise-sets">
+              <input type="text" placeholder="次数" style="width:100px" class="exercise-reps">
+              <button class="btn-danger" onclick="removeExerciseItem(this)" style="padding:8px 12px"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+          <button class="btn-secondary mt-2" onclick="addExerciseItem()">
+            <i class="fas fa-plus mr-1"></i>添加动作
+          </button>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="saveWorkout()">保存计划</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addWorkoutModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建食谱模态框 -->
+  <div id="addRecipeModal" class="modal">
+    <div class="modal-content modal-lg">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-utensils text-primary mr-2"></i>新建食谱</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>食谱名称</label>
+          <input type="text" id="recipeName" placeholder="例如：牛油果鸡胸肉沙拉">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>餐点类型</label>
+            <select id="recipeType">
+              <option value="breakfast">早餐</option>
+              <option value="lunch">午餐</option>
+              <option value="dinner">晚餐</option>
+              <option value="snack">加餐</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>健身目标</label>
+            <select id="recipeGoal">
+              <option value="muscle">增肌</option>
+              <option value="fatloss">减脂</option>
+              <option value="maintain">维持</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>热量（千卡）</label>
+            <input type="number" id="recipeCalories" placeholder="320">
+          </div>
+          <div class="form-group">
+            <label>蛋白质（g）</label>
+            <input type="number" id="recipeProtein" placeholder="35">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>碳水（g）</label>
+            <input type="number" id="recipeCarbs" placeholder="12">
+          </div>
+          <div class="form-group">
+            <label>脂肪（g）</label>
+            <input type="number" id="recipeFat" placeholder="18">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>食材清单</label>
+          <div id="recipeIngredients">
+            <div class="flex gap-2 mb-2">
+              <input type="text" placeholder="食材名称" class="ingredient-name flex-1">
+              <input type="text" placeholder="用量" style="width:100px" class="ingredient-amount">
+              <button class="btn-danger" onclick="this.parentElement.remove()" style="padding:8px 12px"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+          <button class="btn-secondary mt-2" onclick="addIngredient()">
+            <i class="fas fa-plus mr-1"></i>添加食材
+          </button>
+        </div>
+        <div class="form-group">
+          <label>制作步骤</label>
+          <textarea id="recipeSteps" rows="4" placeholder="1. ...
+2. ...
+3. ..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>标签</label>
+          <div class="tag-input" id="recipeTags">
+            <input type="text" placeholder="输入标签按回车添加" onkeydown="addTag(event, this, 'recipeTags')">
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="saveRecipe()">保存食谱</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addRecipeModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 添加动作模态框 -->
+  <div id="addExerciseModal" class="modal">
+    <div class="modal-content">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-child text-primary mr-2"></i>添加动作</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>动作名称</label>
+          <input type="text" id="exerciseName" placeholder="例如：标准俯卧撑">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>目标肌群</label>
+            <select id="exerciseMuscle">
+              <option value="chest">胸部</option>
+              <option value="back">背部</option>
+              <option value="legs">腿部</option>
+              <option value="shoulders">肩部</option>
+              <option value="arms">手臂</option>
+              <option value="core">核心</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>难度等级</label>
+            <select id="exerciseDifficulty">
+              <option value="1">⭐ 初级</option>
+              <option value="2">⭐⭐ 中级</option>
+              <option value="3">⭐⭐⭐ 高级</option>
+              <option value="4">⭐⭐⭐⭐ 专业</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>动作描述</label>
+          <textarea id="exerciseDesc" rows="3" placeholder="描述动作要领和注意事项"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>推荐组数</label>
+            <input type="text" id="exerciseSets" placeholder="3-4组">
+          </div>
+          <div class="form-group">
+            <label>推荐次数</label>
+            <input type="text" id="exerciseReps" placeholder="8-12次">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>关联视频</label>
+          <select id="exerciseVideo">
+            <option value="">选择视频教程</option>
+            <option value="1">标准卧推动作详解</option>
+            <option value="2">深蹲常见错误纠正</option>
+            <option value="3">HIIT燃脂训练完整版</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="saveExercise()">保存动作</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addExerciseModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 上传视频模态框 -->
+  <div id="addVideoModal" class="modal">
+    <div class="modal-content">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-video text-primary mr-2"></i>上传视频</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>视频标题</label>
+          <input type="text" id="videoTitle" placeholder="例如：标准卧推动作详解">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>视频分类</label>
+            <select id="videoCategory">
+              <option value="tutorial">动作教学</option>
+              <option value="workout">跟练视频</option>
+              <option value="tips">健身知识</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>关联动作</label>
+            <select id="videoExercise">
+              <option value="">选择关联动作</option>
+              <option value="1">卧推</option>
+              <option value="2">深蹲</option>
+              <option value="3">硬拉</option>
+              <option value="4">推举</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>视频文件</label>
+          <div class="border-2 border-dashed border-gray-600 rounded-lg p-8 text-center cursor-pointer hover:border-primary transition-colors" onclick="document.getElementById('videoFile').click()">
+            <i class="fas fa-cloud-upload-alt text-4xl text-gray-500 mb-3"></i>
+            <p class="text-gray-400">点击上传视频或拖拽文件到此处</p>
+            <p class="text-gray-600 text-sm mt-1">支持 MP4, MOV 格式，最大 500MB</p>
+            <input type="file" id="videoFile" accept="video/*" class="hidden" onchange="handleVideoSelect(this)">
+          </div>
+          <div id="videoPreview" class="mt-3 hidden">
+            <div class="flex items-center gap-3 p-3 bg-dark-bg rounded-lg">
+              <i class="fas fa-file-video text-primary text-2xl"></i>
+              <div class="flex-1">
+                <p class="video-name font-medium"></p>
+                <p class="video-size text-sm text-gray-500"></p>
+              </div>
+              <button class="text-red-500" onclick="clearVideo()"><i class="fas fa-times"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>视频封面</label>
+          <div class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors" onclick="document.getElementById('videoCover').click()">
+            <i class="fas fa-image text-2xl text-gray-500 mb-2"></i>
+            <p class="text-gray-400 text-sm">上传封面图</p>
+            <input type="file" id="videoCover" accept="image/*" class="hidden" onchange="handleCoverSelect(this)">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>视频描述</label>
+          <textarea id="videoDesc" rows="3" placeholder="简要描述视频内容"></textarea>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="saveVideo()">上传视频</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addVideoModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建挑战模态框 -->
+  <div id="addChallengeModal" class="modal">
+    <div class="modal-content modal-lg">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-trophy text-primary mr-2"></i>创建挑战</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>挑战名称</label>
+          <input type="text" id="challengeName" placeholder="例如：30天腹肌撕裂者">
+        </div>
+        <div class="form-group">
+          <label>挑战描述</label>
+          <textarea id="challengeDesc" rows="2" placeholder="描述挑战的规则和目标"></textarea>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>开始日期</label>
+            <input type="date" id="challengeStartDate">
+          </div>
+          <div class="form-group">
+            <label>持续天数</label>
+            <input type="number" id="challengeDays" placeholder="30" onchange="updateChallengeEndDate()">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>结束日期</label>
+            <input type="date" id="challengeEndDate" readonly>
+          </div>
+          <div class="form-group">
+            <label>参与人数上限</label>
+            <input type="number" id="challengeMaxUsers" placeholder="1000">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>挑战奖励</label>
+          <input type="text" id="challengeReward" placeholder="例如：腹肌勋章 + 100积分">
+        </div>
+        <div class="form-group">
+          <label>每日任务</label>
+          <div id="challengeTasks">
+            <div class="flex gap-2 mb-2">
+              <input type="text" placeholder="任务描述" class="task-desc flex-1">
+              <input type="number" placeholder="积分" style="width:80px" class="task-points">
+              <button class="btn-danger" onclick="this.parentElement.remove()" style="padding:8px 12px"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+          <button class="btn-secondary mt-2" onclick="addChallengeTask()">
+            <i class="fas fa-plus mr-1"></i>添加任务
+          </button>
+        </div>
+        <div class="form-group">
+          <label>挑战封面</label>
+          <div class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center cursor-pointer hover:border-primary transition-colors" onclick="document.getElementById('challengeCover').click()">
+            <i class="fas fa-image text-2xl text-gray-500 mb-2"></i>
+            <p class="text-gray-400 text-sm">上传挑战封面</p>
+            <input type="file" id="challengeCover" accept="image/*" class="hidden">
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="saveChallenge()">创建挑战</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addChallengeModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建饮食计划模态框 -->
+  <div id="addMealPlanModal" class="modal">
+    <div class="modal-content modal-lg">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-calendar-alt text-primary mr-2"></i>创建饮食计划</h3>
+      <div class="space-y-4">
+        <div class="form-group">
+          <label>计划名称</label>
+          <input type="text" id="mealPlanName" placeholder="例如：减脂期一周食谱">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>健身目标</label>
+            <select id="mealPlanGoal">
+              <option value="fatloss">减脂</option>
+              <option value="muscle">增肌</option>
+              <option value="maintain">维持</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>计划周期（天）</label>
+            <input type="number" id="mealPlanDays" placeholder="7">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>每日热量（千卡）</label>
+            <input type="number" id="mealPlanCalories" placeholder="1500">
+          </div>
+          <div class="form-group">
+            <label>蛋白质（g）</label>
+            <input type="number" id="mealPlanProtein" placeholder="120">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>碳水（g）</label>
+            <input type="number" id="mealPlanCarbs" placeholder="150">
+          </div>
+          <div class="form-group">
+            <label>脂肪（g）</label>
+            <input type="number" id="mealPlanFat" placeholder="50">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>每日食谱安排</label>
+          <div class="space-y-3" id="mealPlanDaysContainer">
+            <div class="p-4 bg-dark-bg rounded-lg">
+              <div class="flex justify-between items-center mb-3">
+                <span class="font-medium">第1天</span>
+                <span class="text-sm text-gray-500">1500千卡</span>
+              </div>
+              <div class="grid grid-cols-4 gap-2">
+                <select class="text-sm"><option>选择早餐</option><option>燕麦粥</option><option>全麦面包</option></select>
+                <select class="text-sm"><option>选择午餐</option><option>鸡胸肉沙拉</option><option>牛肉饭</option></select>
+                <select class="text-sm"><option>选择晚餐</option><option>三文鱼</option><option>蔬菜汤</option></select>
+                <select class="text-sm"><option>选择加餐</option><option>蛋白粉</option><option>坚果</option></select>
+              </div>
+            </div>
+          </div>
+          <button class="btn-secondary mt-2" onclick="addMealPlanDay()">
+            <i class="fas fa-plus mr-1"></i>添加一天
+          </button>
+        </div>
+        <div class="form-group">
+          <label>计划说明</label>
+          <textarea id="mealPlanDesc" rows="3" placeholder="说明计划的适用人群和注意事项"></textarea>
+        </div>
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button class="btn-primary flex-1" onclick="saveMealPlan()">创建计划</button>
+        <button class="btn-secondary flex-1" onclick="closeModal('addMealPlanModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI生成模态框 -->
+  <div id="aiGenerateModal" class="modal">
+    <div class="modal-content">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-robot text-ai-accent mr-2"></i>AI智能生成</h3>
+      <div class="mb-4">
+        <label class="block text-sm text-gray-400 mb-2">描述你的需求</label>
+        <textarea id="aiPrompt" rows="4" placeholder="例如：生成一个适合新手的4周减脂训练计划，每周3练..."></textarea>
+      </div>
+      <div class="flex gap-3">
+        <button class="btn-ai flex-1" onclick="generateWithAi()">
+          <i class="fas fa-magic mr-2"></i>开始生成
+        </button>
+        <button class="btn-secondary flex-1" onclick="closeModal('aiGenerateModal')">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI助手模态框 -->
+  <div id="aiAssistantModal" class="modal">
+    <div class="modal-content modal-lg">
+      <h3 class="text-xl font-semibold mb-4"><i class="fas fa-robot text-ai-accent mr-2"></i>AI智能助手</h3>
+      <div class="h-80 bg-dark-bg rounded-lg p-4 mb-4 overflow-y-auto" id="aiChat">
+        <div class="mb-3"><span class="text-ai-accent">AI:</span> 你好！我是AI健身助手，有什么可以帮助你的吗？</div>
+      </div>
+      <div class="flex gap-3">
+        <input type="text" id="aiInput" placeholder="输入你的问题..." class="flex-1" onkeypress="if(event.key==='Enter')sendAiMessage()">
+        <button class="btn-ai" onclick="sendAiMessage()">
+          <i class="fas fa-paper-plane"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ========== 数据存储 ==========
+    const data = {
+      users: [
+        { id: 10001, nickname: '健身达人小王', email: 'wang@example.com', phone: '138****1234', level: 'vip', status: 'active', registerTime: '2024-01-15', lastLogin: '2024-02-28 10:30' },
+        { id: 10002, nickname: '减脂小仙女', email: 'girl@example.com', phone: '139****5678', level: 'normal', status: 'active', registerTime: '2024-02-01', lastLogin: '2024-02-28 09:15' },
+        { id: 10003, nickname: '肌肉猛男', email: 'man@example.com', phone: '137****9012', level: 'vip', status: 'inactive', registerTime: '2024-01-20', lastLogin: '2024-02-25 18:45' },
+        { id: 10004, nickname: '瑜伽爱好者', email: 'yoga@example.com', phone: '136****3456', level: 'normal', status: 'active', registerTime: '2024-02-10', lastLogin: '2024-02-28 08:00' }
+      ],
+      workouts: [
+        { id: 1, name: '30天胸肌强化计划', type: 'muscle', level: 'intermediate', duration: 45, days: 30, participants: 1234, status: 'published', description: '适合中级训练者，包含12个动作，每周4练' },
+        { id: 2, name: 'HIIT燃脂特训', type: 'fatloss', level: 'advanced', duration: 30, participants: 2567, status: 'published', description: '高强度间歇训练，快速燃烧脂肪' },
+        { id: 3, name: '新手全身塑形', type: 'shape', level: 'beginner', duration: 40, participants: 0, status: 'draft', description: '零基础入门，全身肌群均衡发展' }
+      ],
+      recipes: [
+        { id: 1, name: '牛油果鸡胸肉沙拉', type: 'lunch', goal: 'fatloss', calories: 320, protein: 35, carbs: 12, fat: 18, tags: ['减脂推荐', '高蛋白'] },
+        { id: 2, name: '高蛋白燕麦碗', type: 'breakfast', goal: 'muscle', calories: 280, protein: 20, carbs: 45, fat: 6, tags: ['早餐首选', '增肌'] },
+        { id: 3, name: '香煎三文鱼配蔬菜', type: 'dinner', goal: 'muscle', calories: 420, protein: 38, carbs: 15, fat: 22, tags: ['增肌必备', '优质脂肪'] }
+      ],
+      exercises: [
+        { id: 1, name: '卧推', muscle: 'chest', difficulty: 3, hasVideo: true },
+        { id: 2, name: '深蹲', muscle: 'legs', difficulty: 3, hasVideo: true },
+        { id: 3, name: '硬拉', muscle: 'back', difficulty: 4, hasVideo: true },
+        { id: 4, name: '推举', muscle: 'shoulders', difficulty: 3, hasVideo: true },
+        { id: 5, name: '弓步蹲', muscle: 'legs', difficulty: 2, hasVideo: true }
+      ],
+      videos: [
+        { id: 1, title: '标准卧推动作详解', category: 'tutorial', duration: '12:34', views: 15234, likes: 892 },
+        { id: 2, title: '深蹲常见错误纠正', category: 'tutorial', duration: '08:45', views: 23156, likes: 1234 },
+        { id: 3, title: 'HIIT燃脂训练完整版', category: 'workout', duration: '15:20', views: 45678, likes: 3456 }
+      ],
+      challenges: [
+        { id: 1, name: '30天腹肌撕裂者', participants: 5234, days: 30, remaining: 12, status: 'ongoing', reward: '腹肌勋章' },
+        { id: 2, name: '7天减脂挑战', participants: 3876, days: 7, remaining: 3, status: 'ongoing', reward: '燃脂达人' }
+      ],
+      mealPlans: [
+        { id: 1, name: '减脂期一周食谱', goal: 'fatloss', calories: 1500, protein: 120, carbs: 150, fat: 50, status: 'published' },
+        { id: 2, name: '增肌期一周食谱', goal: 'muscle', calories: 2800, protein: 180, carbs: 350, fat: 80, status: 'published' }
+      ],
+      shopping: {
+        protein: [
+          { name: '鸡胸肉', amount: '2kg', checked: true },
+          { name: '三文鱼', amount: '500g', checked: false },
+          { name: '鸡蛋', amount: '30个', checked: false },
+          { name: '蛋白粉', amount: '1桶', checked: true }
+        ],
+        vegetable: [
+          { name: '西兰花', amount: '1kg', checked: false },
+          { name: '菠菜', amount: '500g', checked: false },
+          { name: '胡萝卜', amount: '1kg', checked: false },
+          { name: '番茄', amount: '500g', checked: false }
+        ],
+        carb: [
+          { name: '燕麦', amount: '1kg', checked: true },
+          { name: '糙米', amount: '2kg', checked: false },
+          { name: '红薯', amount: '2kg', checked: false },
+          { name: '全麦面包', amount: '1袋', checked: false }
+        ]
+      }
+    };
+
+    // ========== 工具函数 ==========
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `toast toast-${type}`;
+      toast.innerHTML = `<i class="fas fa-${type === 'success' ? 'check-circle' : type === 'error' ? 'times-circle' : 'info-circle'} mr-2"></i>${message}`;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    function showModal(id) {
+      document.getElementById(id).classList.add('show');
+      // 重置表单
+      resetForm(id);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('show');
+    }
+
+    function resetForm(modalId) {
+      const modal = document.getElementById(modalId);
+      const inputs = modal.querySelectorAll('input, textarea, select');
+      inputs.forEach(input => {
+        if (input.type !== 'button' && input.type !== 'submit') {
+          input.value = '';
+        }
+      });
+      // 重置标签
+      const tagContainers = modal.querySelectorAll('.tag-input');
+      tagContainers.forEach(container => {
+        const tags = container.querySelectorAll('.tag-item');
+        tags.forEach(tag => tag.remove());
+      });
+      // 重置训练日
+      const dayBtns = modal.querySelectorAll('.day-btn');
+      dayBtns.forEach(btn => btn.classList.remove('active'));
+    }
+
+    // ========== 页面切换 ==========
+    function showPage(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      event.target.closest('.nav-item').classList.add('active');
+      
+      const titles = {
+        dashboard: '数据概览',
+        users: '用户管理',
+        workouts: '训练计划',
+        recipes: '食谱管理',
+        exercises: '动作库',
+        videos: '视频教程',
+        challenges: '挑战管理',
+        mealplans: '饮食计划',
+        shopping: '采购清单',
+        ai: 'AI设置',
+        stats: '数据统计'
+      };
+      document.getElementById('page-title').textContent = titles[pageId];
+      
+      // 初始化页面数据
+      if (pageId === 'users') renderUsers();
+      if (pageId === 'workouts') renderWorkouts();
+      if (pageId === 'recipes') renderRecipes();
+      if (pageId === 'exercises') renderExercises();
+      if (pageId === 'videos') renderVideos();
+      if (pageId === 'challenges') renderChallenges();
+      if (pageId === 'mealplans') renderMealPlans();
+      if (pageId === 'shopping') renderShopping();
+      if (pageId === 'stats') renderStats();
+    }
+
+    // ========== 用户管理 ==========
+    function renderUsers() {
+      const tbody = document.getElementById('usersTableBody');
+      tbody.innerHTML = data.users.map(user => `
+        <tr>
+          <td><input type="checkbox" class="user-checkbox" data-id="${user.id}"></td>
+          <td>#${user.id}</td>
+          <td>
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center">
+                <i class="fas fa-user text-primary text-xs"></i>
+              </div>
+              <div>
+                <p class="font-semibold">${user.nickname}</p>
+                <p class="text-xs text-gray-400">${user.email}</p>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge ${user.level === 'vip' ? 'badge-warning' : 'badge-info'}">${user.level === 'vip' ? 'VIP' : '普通'}</span></td>
+          <td>${user.registerTime}</td>
+          <td>${user.lastLogin}</td>
+          <td><span class="badge ${user.status === 'active' ? 'badge-success' : user.status === 'inactive' ? 'badge-warning' : 'badge-danger'}">${user.status === 'active' ? '活跃' : user.status === 'inactive' ? '未激活' : '已禁用'}</span></td>
+          <td>
+            <button class="text-primary mr-2" onclick="editUser(${user.id})"><i class="fas fa-edit"></i></button>
+            <button class="text-red-500" onclick="deleteUser(${user.id})"><i class="fas fa-trash"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addUser() {
+      const nickname = document.getElementById('newUserNickname').value;
+      const email = document.getElementById('newUserEmail').value;
+      const phone = document.getElementById('newUserPhone').value;
+      const level = document.getElementById('newUserLevel').value;
+      const status = document.getElementById('newUserStatus').value;
+      
+      if (!nickname || !email) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+      
+      const newUser = {
+        id: 10000 + data.users.length + 1,
+        nickname,
+        email,
+        phone: phone || '138****' + Math.floor(Math.random() * 9999),
+        level,
+        status,
+        registerTime: new Date().toISOString().split('T')[0],
+        lastLogin: '刚刚'
+      };
+      
+      data.users.unshift(newUser);
+      closeModal('addUserModal');
+      renderUsers();
+      showToast('用户添加成功');
+    }
+
+    function deleteUser(id) {
+      if (confirm('确定要删除该用户吗？')) {
+        data.users = data.users.filter(u => u.id !== id);
+        renderUsers();
+        showToast('用户已删除');
+      }
+    }
+
+    function editUser(id) {
+      showToast('编辑用户功能：#' + id, 'info');
+    }
+
+    // ========== 训练计划 ==========
+    function renderWorkouts() {
+      const grid = document.getElementById('workoutsGrid');
+      grid.innerHTML = data.workouts.map(workout => `
+        <div class="card">
+          <div class="flex justify-between items-start mb-3">
+            <span class="badge ${workout.status === 'published' ? 'badge-success' : 'badge-warning'}">${workout.status === 'published' ? '已发布' : '草稿'}</span>
+            <div class="flex gap-2">
+              <button class="text-primary" onclick="editWorkout(${workout.id})"><i class="fas fa-edit"></i></button>
+              <button class="text-red-500" onclick="deleteWorkout(${workout.id})"><i class="fas fa-trash"></i></button>
+            </div>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-primary/20 flex items-center justify-center mb-3">
+            <i class="fas fa-${workout.type === 'muscle' ? 'dumbbell' : workout.type === 'fatloss' ? 'fire' : workout.type === 'shape' ? 'child' : 'bolt'} text-primary text-xl"></i>
+          </div>
+          <h4 class="font-semibold text-lg mb-2">${workout.name}</h4>
+          <p class="text-gray-400 text-sm mb-4">${workout.description}</p>
+          <div class="flex gap-2 mb-3">
+            <span class="badge badge-info">${workout.level === 'beginner' ? '初级' : workout.level === 'intermediate' ? '中级' : '高级'}</span>
+            <span class="badge badge-info">${workout.duration}分钟</span>
+          </div>
+          <div class="flex justify-between text-sm text-gray-500">
+            <span><i class="fas fa-user mr-1"></i>${workout.participants}人参与</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleDay(btn) {
+      btn.classList.toggle('active');
+    }
+
+    function addExerciseItem() {
+      const container = document.getElementById('workoutExercises');
+      const item = document.createElement('div');
+      item.className = 'exercise-item';
+      item.innerHTML = `
+        <input type="text" placeholder="动作名称" class="exercise-name">
+        <input type="number" placeholder="组数" style="width:80px" class="exercise-sets">
+        <input type="text" placeholder="次数" style="width:100px" class="exercise-reps">
+        <button class="btn-danger" onclick="removeExerciseItem(this)" style="padding:8px 12px"><i class="fas fa-trash"></i></button>
+      `;
+      container.appendChild(item);
+    }
+
+    function removeExerciseItem(btn) {
+      btn.closest('.exercise-item').remove();
+    }
+
+    function saveWorkout() {
+      const name = document.getElementById('workoutName').value;
+      const desc = document.getElementById('workoutDesc').value;
+      const type = document.getElementById('workoutType').value;
+      const level = document.getElementById('workoutLevel').value;
+      const duration = document.getElementById('workoutDuration').value;
+      const days = document.getElementById('workoutDays').value;
+      
+      if (!name || !duration || !days) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+      
+      const newWorkout = {
+        id: data.workouts.length + 1,
+        name,
+        description: desc,
+        type,
+        level,
+        duration: parseInt(duration),
+        days: parseInt(days),
+        participants: 0,
+        status: 'draft'
+      };
+      
+      data.workouts.push(newWorkout);
+      closeModal('addWorkoutModal');
+      renderWorkouts();
+      showToast('训练计划创建成功');
+    }
+
+    function deleteWorkout(id) {
+      if (confirm('确定要删除该训练计划吗？')) {
+        data.workouts = data.workouts.filter(w => w.id !== id);
+        renderWorkouts();
+        showToast('训练计划已删除');
+      }
+    }
+
+    function editWorkout(id) {
+      showToast('编辑训练计划：#' + id, 'info');
+    }
+
+    // ========== 食谱管理 ==========
+    function renderRecipes() {
+      const grid = document.getElementById('recipesGrid');
+      grid.innerHTML = data.recipes.map(recipe => `
+        <div class="card">
+          <div class="h-32 bg-gradient-to-br from-green-600 to-green-800 rounded-lg mb-4 flex items-center justify-center">
+            <i class="fas fa-utensils text-4xl text-white/50"></i>
+          </div>
+          <h4 class="font-semibold mb-2">${recipe.name}</h4>
+          <div class="flex gap-2 text-xs text-gray-400 mb-3">
+            <span><i class="fas fa-fire mr-1"></i>${recipe.calories}卡</span>
+            <span><i class="fas fa-drumstick-bite mr-1"></i>${recipe.protein}g蛋白</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${recipe.tags.map(tag => `<span class="badge badge-success">${tag}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addIngredient() {
+      const container = document.getElementById('recipeIngredients');
+      const item = document.createElement('div');
+      item.className = 'flex gap-2 mb-2';
+      item.innerHTML = `
+        <input type="text" placeholder="食材名称" class="ingredient-name flex-1">
+        <input type="text" placeholder="用量" style="width:100px" class="ingredient-amount">
+        <button class="btn-danger" onclick="this.parentElement.remove()" style="padding:8px 12px"><i class="fas fa-trash"></i></button>
+      `;
+      container.appendChild(item);
+    }
+
+    function addTag(event, input, containerId) {
+      if (event.key === 'Enter' && input.value.trim()) {
+        event.preventDefault();
+        const container = document.getElementById(containerId);
+        const tag = document.createElement('span');
+        tag.className = 'tag-item';
+        tag.innerHTML = `${input.value.trim()} <span class="remove" onclick="this.parentElement.remove()">×</span>`;
+        container.insertBefore(tag, input);
+        input.value = '';
+      }
+    }
+
+    function saveRecipe() {
+      const name = document.getElementById('recipeName').value;
+      const type = document.getElementById('recipeType').value;
+      const goal = document.getElementById('recipeGoal').value;
+      const calories = document.getElementById('recipeCalories').value;
+      const protein = document.getElementById('recipeProtein').value;
+      
+      if (!name || !calories) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+      
+      const newRecipe = {
+        id: data.recipes.length + 1,
+        name,
+        type,
+        goal,
+        calories: parseInt(calories),
+        protein: parseInt(protein) || 0,
+        carbs: parseInt(document.getElementById('recipeCarbs').value) || 0,
+        fat: parseInt(document.getElementById('recipeFat').value) || 0,
+        tags: ['新食谱']
+      };
+      
+      data.recipes.push(newRecipe);
+      closeModal('addRecipeModal');
+      renderRecipes();
+      showToast('食谱创建成功');
+    }
+
+    // ========== 动作库 ==========
+    function renderExercises() {
+      const grid = document.getElementById('exercisesGrid');
+      grid.innerHTML = data.exercises.map(exercise => `
+        <div class="card text-center cursor-pointer hover:border-primary transition-all" onclick="showExerciseDetail(${exercise.id})">
+          <div class="w-16 h-16 mx-auto mb-3 rounded-full bg-primary/20 flex items-center justify-center">
+            <i class="fas fa-dumbbell text-primary text-2xl"></i>
+          </div>
+          <h4 class="font-semibold">${exercise.name}</h4>
+          <p class="text-sm text-gray-400">${exercise.muscle === 'chest' ? '胸部' : exercise.muscle === 'legs' ? '腿部' : exercise.muscle === 'back' ? '背部' : exercise.muscle === 'shoulders' ? '肩部' : exercise.muscle === 'arms' ? '手臂' : '核心'}</p>
+          <div class="flex justify-center gap-1 mt-2">
+            ${Array(parseInt(exercise.difficulty)).fill('<i class="fas fa-star text-yellow-500 text-xs"></i>').join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function saveExercise() {
+      const name = document.getElementById('exerciseName').value;
+      const muscle = document.getElementById('exerciseMuscle').value;
+      const difficulty = document.getElementById('exerciseDifficulty').value;
+      
+      if (!name) {
+        showToast('请输入动作名称', 'error');
+        return;
+      }
+      
+      const newExercise = {
+        id: data.exercises.length + 1,
+        name,
+        muscle,
+        difficulty: parseInt(difficulty),
+        hasVideo: false
+      };
+      
+      data.exercises.push(newExercise);
+      closeModal('addExerciseModal');
+      renderExercises();
+      showToast('动作添加成功');
+    }
+
+    function showExerciseDetail(id) {
+      showToast('查看动作详情：#' + id, 'info');
+    }
+
+    // ========== 视频教程 ==========
+    function renderVideos() {
+      const grid = document.getElementById('videosGrid');
+      grid.innerHTML = data.videos.map(video => `
+        <div class="card">
+          <div class="h-40 bg-gradient-to-br from-primary to-primary-light rounded-lg mb-4 flex items-center justify-center relative cursor-pointer" onclick="playVideo(${video.id})">
+            <i class="fas fa-play-circle text-5xl text-white/80"></i>
+            <span class="absolute bottom-2 right-2 bg-black/70 px-2 py-1 rounded text-sm">${video.duration}</span>
+          </div>
+          <h4 class="font-semibold mb-2">${video.title}</h4>
+          <div class="flex justify-between text-sm text-gray-400">
+            <span><i class="fas fa-eye mr-1"></i>${video.views}</span>
+            <span><i class="fas fa-heart mr-1"></i>${video.likes}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function handleVideoSelect(input) {
+      const file = input.files[0];
+      if (file) {
+        const preview = document.getElementById('videoPreview');
+        preview.classList.remove('hidden');
+        preview.querySelector('.video-name').textContent = file.name;
+        preview.querySelector('.video-size').textContent = (file.size / 1024 / 1024).toFixed(2) + ' MB';
+      }
+    }
+
+    function clearVideo() {
+      document.getElementById('videoFile').value = '';
+      document.getElementById('videoPreview').classList.add('hidden');
+    }
+
+    function handleCoverSelect(input) {
+      if (input.files[0]) {
+        showToast('封面已选择：' + input.files[0].name, 'info');
+      }
+    }
+
+    function saveVideo() {
+      const title = document.getElementById('videoTitle').value;
+      const category = document.getElementById('videoCategory').value;
+      const file = document.getElementById('videoFile').files[0];
+      
+      if (!title) {
+        showToast('请输入视频标题', 'error');
+        return;
+      }
+      
+      if (!file) {
+        showToast('请选择视频文件', 'error');
+        return;
+      }
+      
+      const newVideo = {
+        id: data.videos.length + 1,
+        title,
+        category,
+        duration: '00:00',
+        views: 0,
+        likes: 0
+      };
+      
+      data.videos.push(newVideo);
+      closeModal('addVideoModal');
+      renderVideos();
+      showToast('视频上传成功');
+    }
+
+    function playVideo(id) {
+      showToast('播放视频：#' + id, 'info');
+    }
+
+    // ========== 挑战管理 ==========
+    function renderChallenges() {
+      const grid = document.getElementById('challengesGrid');
+      grid.innerHTML = data.challenges.map(challenge => `
+        <div class="card">
+          <div class="flex items-center gap-4 mb-4">
+            <div class="w-16 h-16 rounded-xl bg-gradient-to-br from-yellow-500 to-orange-500 flex items-center justify-center">
+              <i class="fas fa-trophy text-3xl text-white"></i>
+            </div>
+            <div class="flex-1">
+              <h4 class="font-semibold text-lg">${challenge.name}</h4>
+              <p class="text-gray-400">已有 ${challenge.participants.toLocaleString()} 人参与</p>
+            </div>
+          </div>
+          <div class="flex justify-between items-center mb-3">
+            <span class="badge ${challenge.status === 'ongoing' ? 'badge-success' : challenge.status === 'upcoming' ? 'badge-info' : 'badge-danger'}">${challenge.status === 'ongoing' ? '进行中' : challenge.status === 'upcoming' ? '即将开始' : '已结束'}</span>
+            <span class="text-sm text-gray-400">${challenge.status === 'ended' ? '已结束' : `剩余 ${challenge.remaining} 天`}</span>
+          </div>
+          <div class="p-3 bg-dark-bg rounded-lg">
+            <p class="text-sm text-gray-400">奖励：<span class="text-ai-accent">${challenge.reward}</span></p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateChallengeEndDate() {
+      const startDate = document.getElementById('challengeStartDate').value;
+      const days = parseInt(document.getElementById('challengeDays').value);
+      if (startDate && days) {
+        const start = new Date(startDate);
+        const end = new Date(start.getTime() + days * 24 * 60 * 60 * 1000);
+        document.getElementById('challengeEndDate').value = end.toISOString().split('T')[0];
+      }
+    }
+
+    function addChallengeTask() {
+      const container = document.getElementById('challengeTasks');
+      const item = document.createElement('div');
+      item.className = 'flex gap-2 mb-2';
+      item.innerHTML = `
+        <input type="text" placeholder="任务描述" class="task-desc flex-1">
+        <input type="number" placeholder="积分" style="width:80px" class="task-points">
+        <button class="btn-danger" onclick="this.parentElement.remove()" style="padding:8px 12px"><i class="fas fa-trash"></i></button>
+      `;
+      container.appendChild(item);
+    }
+
+    function saveChallenge() {
+      const name = document.getElementById('challengeName').value;
+      const days = document.getElementById('challengeDays').value;
+      const reward = document.getElementById('challengeReward').value;
+      
+      if (!name || !days) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+      
+      const newChallenge = {
+        id: data.challenges.length + 1,
+        name,
+        participants: 0,
+        days: parseInt(days),
+        remaining: parseInt(days),
+        status: 'upcoming',
+        reward: reward || '积分奖励'
+      };
+      
+      data.challenges.push(newChallenge);
+      closeModal('addChallengeModal');
+      renderChallenges();
+      showToast('挑战创建成功');
+    }
+
+    // ========== 饮食计划 ==========
+    function renderMealPlans() {
+      const grid = document.getElementById('mealPlansGrid');
+      grid.innerHTML = data.mealPlans.map(plan => `
+        <div class="card">
+          <div class="flex justify-between items-start mb-3">
+            <h4 class="font-semibold text-lg">${plan.name}</h4>
+            <span class="badge ${plan.status === 'published' ? 'badge-success' : 'badge-warning'}">${plan.status === 'published' ? '已发布' : '草稿'}</span>
+          </div>
+          <div class="space-y-2 mb-4">
+            <div class="flex justify-between text-sm"><span class="text-gray-400">每日热量</span><span>${plan.calories} kcal</span></div>
+            <div class="flex justify-between text-sm"><span class="text-gray-400">蛋白质</span><span>${plan.protein}g</span></div>
+            <div class="flex justify-between text-sm"><span class="text-gray-400">碳水</span><span>${plan.carbs}g</span></div>
+            <div class="flex justify-between text-sm"><span class="text-gray-400">脂肪</span><span>${plan.fat}g</span></div>
+          </div>
+          <div class="flex gap-2">
+            <button class="btn-primary flex-1 text-sm" onclick="editMealPlan(${plan.id})">编辑</button>
+            <button class="btn-secondary flex-1 text-sm" onclick="deleteMealPlan(${plan.id})">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addMealPlanDay() {
+      const container = document.getElementById('mealPlanDaysContainer');
+      const dayCount = container.children.length + 1;
+      const day = document.createElement('div');
+      day.className = 'p-4 bg-dark-bg rounded-lg';
+      day.innerHTML = `
+        <div class="flex justify-between items-center mb-3">
+          <span class="font-medium">第${dayCount}天</span>
+          <span class="text-sm text-gray-500">1500千卡</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <select class="text-sm"><option>选择早餐</option><option>燕麦粥</option><option>全麦面包</option></select>
+          <select class="text-sm"><option>选择午餐</option><option>鸡胸肉沙拉</option><option>牛肉饭</option></select>
+          <select class="text-sm"><option>选择晚餐</option><option>三文鱼</option><option>蔬菜汤</option></select>
+          <select class="text-sm"><option>选择加餐</option><option>蛋白粉</option><option>坚果</option></select>
+        </div>
+      `;
+      container.appendChild(day);
+    }
+
+    function saveMealPlan() {
+      const name = document.getElementById('mealPlanName').value;
+      const goal = document.getElementById('mealPlanGoal').value;
+      const calories = document.getElementById('mealPlanCalories').value;
+      
+      if (!name || !calories) {
+        showToast('请填写完整信息', 'error');
+        return;
+      }
+      
+      const newPlan = {
+        id: data.mealPlans.length + 1,
+        name,
+        goal,
+        calories: parseInt(calories),
+        protein: parseInt(document.getElementById('mealPlanProtein').value) || 0,
+        carbs: parseInt(document.getElementById('mealPlanCarbs').value) || 0,
+        fat: parseInt(document.getElementById('mealPlanFat').value) || 0,
+        status: 'draft'
+      };
+      
+      data.mealPlans.push(newPlan);
+      closeModal('addMealPlanModal');
+      renderMealPlans();
+      showToast('饮食计划创建成功');
+    }
+
+    function deleteMealPlan(id) {
+      if (confirm('确定要删除该饮食计划吗？')) {
+        data.mealPlans = data.mealPlans.filter(m => m.id !== id);
+        renderMealPlans();
+        showToast('饮食计划已删除');
+      }
+    }
+
+    function editMealPlan(id) {
+      showToast('编辑饮食计划：#' + id, 'info');
+    }
+
+    // ========== 采购清单 ==========
+    function renderShopping() {
+      const grid = document.getElementById('shoppingGrid');
+      const categories = {
+        protein: { name: '蛋白质类', icon: 'drumstick-bite', color: 'primary' },
+        vegetable: { name: '蔬菜类', icon: 'carrot', color: 'ai-accent' },
+        carb: { name: '碳水类', icon: 'bread-slice', color: 'primary' }
+      };
+      
+      grid.innerHTML = Object.entries(data.shopping).map(([key, items]) => `
+        <div class="card">
+          <h4 class="font-semibold mb-4 flex items-center gap-2">
+            <i class="fas fa-${categories[key].icon} text-${categories[key].color}"></i>${categories[key].name}
+          </h4>
+          <ul class="space-y-3">
+            ${items.map((item, index) => `
+              <li class="flex items-center gap-3">
+                <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleShoppingItem('${key}', ${index})">
+                <span class="${item.checked ? 'line-through text-gray-500' : ''}">${item.name} ${item.amount}</span>
+              </li>
+            `).join('')}
+          </ul>
+        </div>
+      `).join('');
+    }
+
+    function toggleShoppingItem(category, index) {
+      data.shopping[category][index].checked = !data.shopping[category][index].checked;
+      renderShopping();
+    }
+
+    function generateShoppingList() {
+      showToast('采购清单已重新生成', 'success');
+    }
+
+    function exportShoppingList() {
+      showToast('采购清单导出成功', 'success');
+    }
+
+    // ========== 数据统计 ==========
+    function renderStats() {
+      const tbody = document.getElementById('statsTableBody');
+      const statsData = [
+        { month: '2024年2月', newUsers: 2456, activeUsers: 8234, workouts: 15678, aiCalls: 45678, revenue: 45600 },
+        { month: '2024年1月', newUsers: 3123, activeUsers: 9567, workouts: 18234, aiCalls: 52345, revenue: 52300 },
+        { month: '2023年12月', newUsers: 2876, activeUsers: 8901, workouts: 16789, aiCalls: 48901, revenue: 48900 }
+      ];
+      
+      tbody.innerHTML = statsData.map(stat => `
+        <tr>
+          <td>${stat.month}</td>
+          <td>${stat.newUsers.toLocaleString()}</td>
+          <td>${stat.activeUsers.toLocaleString()}</td>
+          <td>${stat.workouts.toLocaleString()}</td>
+          <td>${stat.aiCalls.toLocaleString()}</td>
+          <td>¥${stat.revenue.toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ========== AI功能 ==========
+    let currentAiType = '';
+    function showAiGenerateModal(type) {
+      currentAiType = type;
+      document.getElementById('aiGenerateModal').classList.add('show');
+    }
+
+    function showAiAssistantModal() {
+      document.getElementById('aiAssistantModal').classList.add('show');
+    }
+
+    function generateWithAi() {
+      const prompt = document.getElementById('aiPrompt').value;
+      if (!prompt) {
+        showToast('请输入生成需求', 'error');
+        return;
+      }
+      
+      showToast('AI正在生成中，请稍候...', 'info');
+      setTimeout(() => {
+        closeModal('aiGenerateModal');
+        document.getElementById('aiPrompt').value = '';
+        showToast('AI生成完成！', 'success');
+        
+        // 根据类型添加示例数据
+        if (currentAiType === 'workout') {
+          data.workouts.push({
+            id: data.workouts.length + 1,
+            name: 'AI生成：4周减脂计划',
+            type: 'fatloss',
+            level: 'intermediate',
+            duration: 40,
+            days: 28,
+            participants: 0,
+            status: 'draft',
+            description: 'AI根据需求生成的个性化减脂计划'
+          });
+          renderWorkouts();
+        } else if (currentAiType === 'recipe') {
+          data.recipes.push({
+            id: data.recipes.length + 1,
+            name: 'AI生成：高蛋白能量碗',
+            type: 'lunch',
+            goal: 'muscle',
+            calories: 450,
+            protein: 40,
+            carbs: 35,
+            fat: 15,
+            tags: ['AI生成', '高蛋白']
+          });
+          renderRecipes();
+        }
+      }, 2000);
+    }
+
+    function sendAiMessage() {
+      const input = document.getElementById('aiInput');
+      const chat = document.getElementById('aiChat');
+      const msg = input.value.trim();
+      if (!msg) return;
+      
+      chat.innerHTML += `<div class="mb-3 text-right"><span class="text-primary">你:</span> ${msg}</div>`;
+      input.value = '';
+      chat.scrollTop = chat.scrollHeight;
+      
+      setTimeout(() => {
+        const replies = [
+          '我来帮你分析一下这个问题...',
+          '根据数据，建议你可以这样优化...',
+          '这是一个很好的问题，我的建议是...',
+          '已为你生成相关方案，请查看...'
+        ];
+        const reply = replies[Math.floor(Math.random() * replies.length)];
+        chat.innerHTML += `<div class="mb-3"><span class="text-ai-accent">AI:</span> ${reply}</div>`;
+        chat.scrollTop = chat.scrollHeight;
+      }, 1000);
+    }
+
+    // ========== 其他功能 ==========
+    function toggleSelectAll(type) {
+      const checkboxes = document.querySelectorAll(`.${type}-checkbox`);
+      const selectAll = document.getElementById(`selectAll${type.charAt(0).toUpperCase() + type.slice(1)}s`);
+      checkboxes.forEach(cb => cb.checked = selectAll.checked);
+    }
+
+    function toggleApiKeyVisibility() {
+      const input = document.getElementById('aiApiKey');
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    function saveAiSettings() {
+      showToast('AI设置已保存', 'success');
+    }
+
+    function updateAiProvider() {
+      showToast('AI提供商已更新', 'info');
+    }
+
+    function exportUsers() {
+      showToast('用户数据导出成功', 'success');
+    }
+
+    function exportStats() {
+      showToast('统计报表导出成功', 'success');
+    }
+
+    function searchUsers() { renderUsers(); }
+    function searchWorkouts() { renderWorkouts(); }
+    function searchRecipes() { renderRecipes(); }
+    function searchExercises() { renderExercises(); }
+    function searchVideos() { renderVideos(); }
+    function searchChallenges() { renderChallenges(); }
+    function searchMealPlans() { renderMealPlans(); }
+    function filterUsers() { renderUsers(); }
+    function filterWorkouts() { renderWorkouts(); }
+    function filterRecipes() { renderRecipes(); }
+    function filterExercises() { renderExercises(); }
+    function filterVideos() { renderVideos(); }
+    function filterChallenges() { renderChallenges(); }
+    function filterMealPlans() { renderMealPlans(); }
+
+    // ========== 初始化图表 ==========
+    function initCharts() {
+      const userGrowthCtx = document.getElementById('userGrowthChart');
+      if (userGrowthCtx) {
+        new Chart(userGrowthCtx, {
+          type: 'line',
+          data: {
+            labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+            datasets: [{
+              label: '新增用户',
+              data: [120, 190, 150, 250, 220, 300, 280],
+              borderColor: '#002FA7',
+              backgroundColor: 'rgba(0, 47, 167, 0.1)',
+              fill: true,
+              tension: 0.4
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { grid: { color: '#1f1f1f' }, ticks: { color: '#888' } },
+              x: { grid: { display: false }, ticks: { color: '#888' } }
+            }
+          }
+        });
+      }
+
+      const featureCtx = document.getElementById('featureChart');
+      if (featureCtx) {
+        new Chart(featureCtx, {
+          type: 'doughnut',
+          data: {
+            labels: ['训练计划', '饮食记录', 'AI助手', '视频教程', '其他'],
+            datasets: [{
+              data: [35, 28, 22, 10, 5],
+              backgroundColor: ['#002FA7', '#1a4bc4', '#D8FF00', '#22c55e', '#888']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'right', labels: { color: '#fff' } } }
+          }
+        });
+      }
+
+      const retentionCtx = document.getElementById('retentionChart');
+      if (retentionCtx) {
+        new Chart(retentionCtx, {
+          type: 'bar',
+          data: {
+            labels: ['次日', '7日', '14日', '30日', '60日', '90日'],
+            datasets: [{
+              label: '留存率',
+              data: [68.5, 45.2, 38.7, 28.7, 22.3, 18.9],
+              backgroundColor: '#002FA7'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { grid: { color: '#1f1f1f' }, ticks: { color: '#888', callback: v => v + '%' } },
+              x: { grid: { display: false }, ticks: { color: '#888' } }
+            }
+          }
+        });
+      }
+
+      const featureRankCtx = document.getElementById('featureRankChart');
+      if (featureRankCtx) {
+        new Chart(featureRankCtx, {
+          type: 'bar',
+          data: {
+            labels: ['AI助手', '训练计划', '饮食记录', '视频教程', '挑战'],
+            datasets: [{
+              label: '使用占比',
+              data: [42.3, 35.8, 21.9, 15.2, 8.7],
+              backgroundColor: ['#D8FF00', '#002FA7', '#22c55e', '#f59e0b', '#888']
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { color: '#1f1f1f' }, ticks: { color: '#888', callback: v => v + '%' } },
+              y: { grid: { display: false }, ticks: { color: '#888' } }
+            }
+          }
+        });
+      }
+    }
+
+    function updateUserChart(period) {
+      showToast(`已切换到${period === 'week' ? '最近7天' : period === 'month' ? '最近30天' : '最近一年'}数据`, 'info');
+    }
+
+    // 点击模态框外部关闭
+    document.querySelectorAll('.modal').forEach(modal => {
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) modal.classList.remove('show');
+      });
+    });
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      initCharts();
+      renderUsers();
+    });
+  </script>
+</body>
+</html>
